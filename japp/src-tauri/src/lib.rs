@@ -1,72 +1,15 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
 mod cjava;
+mod commands;
 mod db;
 
-use std::path::PathBuf;
 use tauri::Manager;
-
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
-#[tauri::command]
-async fn hello_cjava() -> String {
-    cjava::hello_cjava()
-}
-
-/// 获取内置 Java 版本信息
-#[tauri::command]
-async fn get_java_version(app_handle: tauri::AppHandle) -> Result<String, String> {
-    // 获取资源目录路径
-    let resource_path: Option<PathBuf> = app_handle.path().resource_dir().ok();
-
-    cjava::get_java_version(resource_path.as_ref())
-}
-
-/// 保存键值对到 SQLite
-#[tauri::command]
-async fn kv_set(
-    key: String,
-    value: String,
-    state: tauri::State<'_, db::Database>,
-) -> Result<String, String> {
-    state.set(&key, &value)?;
-    Ok(format!("已保存: {} = {}", key, value))
-}
-
-/// 根据 key 查询 value
-#[tauri::command]
-async fn kv_get(
-    key: String,
-    state: tauri::State<'_, db::Database>,
-) -> Result<Option<String>, String> {
-    state.get(&key)
-}
-
-/// 删除指定 key
-#[tauri::command]
-async fn kv_delete(key: String, state: tauri::State<'_, db::Database>) -> Result<String, String> {
-    let deleted = state.delete(&key)?;
-    if deleted {
-        Ok(format!("已删除: {}", key))
-    } else {
-        Ok(format!("未找到: {}", key))
-    }
-}
-
-/// 获取所有键值对
-#[tauri::command]
-async fn kv_get_all(
-    state: tauri::State<'_, db::Database>,
-) -> Result<Vec<(String, String)>, String> {
-    state.get_all()
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // 获取应用数据目录并初始化数据库
@@ -88,13 +31,18 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            greet,
-            hello_cjava,
-            get_java_version,
-            kv_set,
-            kv_get,
-            kv_delete,
-            kv_get_all
+            commands::system_commands::greet,
+            commands::java_commands::hello_cjava,
+            commands::java_commands::get_java_version,
+            commands::kv_commands::kv_set,
+            commands::kv_commands::kv_get,
+            commands::kv_commands::kv_delete,
+            commands::kv_commands::kv_get_all,
+            commands::shell_commands::run_command_stream,
+            commands::file_commands::save_text_to_user_file,
+            commands::file_commands::save_text_to_custom_path,
+            commands::file_commands::read_text_from_user_file,
+            commands::file_commands::read_text_from_custom_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
